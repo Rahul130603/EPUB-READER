@@ -1,0 +1,87 @@
+/* ==========================================================================
+   VELLUM — Adaptive EPUB Atelier Design Tokens
+   Blend: "Botanical Press" (Day) + "Nocturne Glass & Brass" (Night)
+   Zero SaaS blue/purple, zero Kindle chrome, tactile archival paper feel.
+   ========================================================================== */
+
+:root {
+  --font-ui: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Literata', 'Georgia', serif;
+  --font-tamil: 'Noto Serif Tamil', 'Literata', serif;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 9999px;
+
+  --ease-atelier: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --grain-opacity: 0.032;
+}
+
+/* Direction A: Botanical Press (Day / Light) */
+[data-theme='botanical'] {
+  --bg-canvas: #edeae0;
+  --bg-surface: #e4e0d3;
+  --bg-elevated: #f5f3ec;
+  --bg-sage: #dce0d2;
+  --bg-dock: rgba(30, 38, 31, 0.92);
+  --bg-dock-hover: rgba(255, 255, 255, 0.12);
+  --fg-dock: #edeae0;
+  --fg-dock-muted: rgba(237, 234, 224, 0.62);
+
+  --fg-primary: #1e261f;
+  --fg-secondary: #4c564d;
+  --fg-muted: #768076;
+
+  --border-hairline: rgba(30, 38, 31, 0.14);
+  --border-strong: rgba(30, 38, 31, 0.28);
+
+  --accent-primary: #c2593a;     /* Burnt Terracotta */
+  --accent-secondary: #586f5b;   /* Pressed Moss */
+  --accent-glow: #e6b85c;        /* Soft Ochre */
+  --accent-audio: #c2593a;
+  --accent-fxl: #586f5b;
+  --accent-interactive: #8f6b32;
+
+  --shadow-proof: 0 24px 60px -20px rgba(30, 38, 31, 0.26), 0 4px 14px -4px rgba(30, 38, 31, 0.12);
+  --shadow-spine: -4px 0 12px rgba(30, 38, 31, 0.14), inset 2px 0 0 rgba(255, 255, 255, 0.18);
+  --shadow-dock: 0 18px 42px -12px rgba(30, 38, 31, 0.42), 0 0 0 1px rgba(237, 234, 224, 0.12);
+  --highlight-bg: rgba(230, 184, 92, 0.34);
+  --highlight-line: #c2593a;
+  --backdrop-blur: rgba(237, 234, 224, 0.85);
+}
+
+/* Direction B: Nocturne Glass & Brass (Night / Dark) */
+[data-theme='nocturne'] {
+  --bg-canvas: #141311;
+  --bg-surface: #1c1915;
+  --bg-elevated: #231f1a;
+  --bg-sage: #242926;
+  --bg-dock: rgba(33, 29, 25, 0.94);
+  --bg-dock-hover: rgba(232, 225, 211, 0.1);
+  --fg-dock: #e8e1d3;
+  --fg-dock-muted: rgba(232, 225, 211, 0.56);
+
+  --fg-primary: #e8e1d3;
+  --fg-secondary: #b4ab9a;
+  --fg-muted: #7f7769;
+
+  --border-hairline: rgba(232, 225, 211, 0.12);
+  --border-strong: rgba(200, 162, 82, 0.34);
+
+  --accent-primary: #c8a252;     /* Antique Brass */
+  --accent-secondary: #5e8e82;   /* Verdigris */
+  --accent-glow: #c8a252;
+  --accent-audio: #5e8e82;
+  --accent-fxl: #c8a252;
+  --accent-interactive: #d08c60;
+
+  --shadow-proof: 0 28px 70px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(232, 225, 211, 0.08);
+  --shadow-spine: -4px 0 14px rgba(0, 0, 0, 0.45), inset 2px 0 0 rgba(255, 255, 255, 0.08);
+  --shadow-dock: 0 20px 50px -10px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(200, 162, 82, 0.24);
+  --highlight-bg: rgba(94, 142, 130, 0.28);
+  --highlight-line: #c8a252;
+  --backdrop-blur: rgba(20, 19, 17, 0.86);
+}

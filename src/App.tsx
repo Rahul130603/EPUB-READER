@@ -1,0 +1,243 @@
+import React, { useEffect, useState } from 'react';
+import { AdaptiveReader } from './components/AdaptiveReader';
+import { SpineRailLibrary } from './components/SpineRailLibrary';
+import { parseEpubFile } from './lib/epubParser';
+import { generateDemoLibrary } from './lib/sampleBooks';
+import {
+  deleteBook,
+  getAllBooks,
+  loadReaderSettings,
+  saveBook,
+  saveReaderSettings,
+  updateBookBookmarks,
+  updateBookProgress,
+} from './lib/storage';
+import type { EpubBookmark, LibraryBookRecord, ParsedEpub, ReaderSettings } from './types/epub';
+
+export const App: React.FC = () => {
+  const [books, setBooks] = useState<LibraryBookRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isImporting, setIsImporting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [activeBook, setActiveBook] = useState<LibraryBookRecord | null>(null);
+  const [parsedEpub, setParsedEpub] = useState<ParsedEpub | null>(null);
+
+  const [settings, setSettings] = useState<ReaderSettings>(() => loadReaderSettings());
+
+  // Apply theme attribute to root html element
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', settings.theme);
+    saveReaderSettings(settings);
+  }, [settings]);
+
+  // Load library from IndexedDB (seed 4 demo books on first visit)
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        let existing = await getAllBooks();
+        if (existing.length === 0) {
+          const demos = await generateDemoLibrary();
+          for (const d of demos) await saveBook(d);
+          existing = demos;
+        }
+        if (!cancelled) setBooks(existing);
+      } catch (err) {
+        console.error(err);
+        if (!cancelled) setErrorMsg('Could not initialize local library storage.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const updateSettings = (patch: Partial<ReaderSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleOpenBook = async (record: LibraryBookRecord) => {
+    try {
+      setErrorMsg(null);
+      const parsed = await parseEpubFile(record.data);
+      setActiveBook(record);
+      setParsedEpub(parsed);
+    } catch (err) {
+      console.error(err);
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to parse this EPUB file.'
+      );
+    }
+  };
+
+  const handleCloseReader = () => {
+    if (parsedEpub) {
+      parsedEpub.blobUrls.forEach((url) => URL.revokeObjectURL(url));
+    }
+    setActiveBook(null);
+    setParsedEpub(null);
+    getAllBooks().then(setBooks).catch(() => {});
+  };
+
+  const handleImportFiles = async (files: FileList | File[]) => {
+    setIsImporting(true);
+    setErrorMsg(null);
+    try {
+      const list = Array.from(files);
+      for (const file of list) {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseEpubFile(buffer);
+        parsed.blobUrls.forEach((u) => URL.revokeObjectURL(u));
+
+        const record: LibraryBookRecord = {
+          id: `book-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          title: parsed.metadata.title,
+          author: parsed.metadata.author,
+          language: parsed.metadata.language,
+          epubType: parsed.primaryType,
+          detectedTypes: parsed.detectedTypes,
+          coverDataUrl: parsed.coverDataUrl,
+          accentColor: parsed.accentColor,
+          chapterCount: parsed.chapters.length,
+          lastChapterIndex: 0,
+          lastScrollRatio: 0,
+          progressPercent: 0,
+          bookmarks: [],
+          addedAt: Date.now(),
+          lastReadAt: Date.now(),
+          fileSize: buffer.byteLength,
+          data: buffer,
+        };
+        await saveBook(record);
+      }
+      const updated = await getAllBooks();
+      setBooks(updated);
+    } catch (err) {
+      console.error(err);
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Import failed. Please ensure the file is a valid DRM-free .epub.'
+      );
+    } finally {
+      setIsImporting(false);
+    }
+  };
+
+  const handleDeleteBook = async (id: string) => {
+    await deleteBook(id);
+    setBooks((prev) => prev.filter((b) => b.id !== id));
+  };
+
+  const handleSaveProgress = (
+    chapterIndex: number,
+    scrollRatio: number,
+    progressPercent: number
+  ) => {
+    if (!activeBook) return;
+    updateBookProgress(activeBook.id, chapterIndex, scrollRatio, progressPercent).catch(() => {});
+    setBooks((prev) =>
+      prev.map((b) =>
+        b.id === activeBook.id
+          ? {
+              ...b,
+              lastChapterIndex: chapterIndex,
+              lastScrollRatio: scrollRatio,
+              progressPercent,
+              lastReadAt: Date.now(),
+            }
+          : b
+      )
+    );
+  };
+
+  const handleUpdateBookmarks = (bookmarks: EpubBookmark[]) => {
+    if (!activeBook) return;
+    updateBookBookmarks(activeBook.id, bookmarks).catch(() => {});
+    setActiveBook((prev) => (prev ? { ...prev, bookmarks } : prev));
+  };
+
+  return (
+    <>
+      <div className="grain-overlay" aria-hidden="true" />
+
+      {errorMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 16,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: '#a44a3f',
+            color: '#fff',
+            padding: '10px 18px',
+            borderRadius: '999px',
+            fontSize: '0.82rem',
+            zIndex: 999,
+            boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+            cursor: 'pointer',
+          }}
+          onClick={() => setErrorMsg(null)}
+        >
+          {errorMsg} (click to dismiss)
+        </div>
+      )}
+
+      {loading ? (
+        <div
+          style={{
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+          }}
+        >
+          <span
+            style={{
+              fontFamily: 'var(--font-serif)',
+              fontSize: '1.8rem',
+              fontWeight: 600,
+              letterSpacing: '-0.02em',
+            }}
+          >
+            Vellum
+          </span>
+          <span style={{ fontSize: '0.78rem', color: 'var(--fg-muted)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+            Preparing your reading desk…
+          </span>
+        </div>
+      ) : activeBook && parsedEpub ? (
+        <AdaptiveReader
+          book={activeBook}
+          parsed={parsedEpub}
+          settings={settings}
+          onUpdateSettings={updateSettings}
+          onBack={handleCloseReader}
+          onSaveProgress={handleSaveProgress}
+          onUpdateBookmarks={handleUpdateBookmarks}
+        />
+      ) : (
+        <SpineRailLibrary
+          books={books}
+          theme={settings.theme}
+          onToggleTheme={() =>
+            updateSettings({
+              theme: settings.theme === 'botanical' ? 'nocturne' : 'botanical',
+            })
+          }
+          onOpenBook={handleOpenBook}
+          onImportFiles={handleImportFiles}
+          onDeleteBook={handleDeleteBook}
+          isImporting={isImporting}
+        />
+      )}
+    </>
+  );
+};
+
+export default App;
