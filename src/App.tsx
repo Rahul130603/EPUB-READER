@@ -88,7 +88,27 @@ export const App: React.FC = () => {
     try {
       const list = Array.from(files);
       for (const file of list) {
+        if (!file.name.toLowerCase().endsWith('.epub')) {
+          throw new Error(
+            `"${file.name}" is not an .epub file. Please import a valid DRM-free .epub book.`
+          );
+        }
+        if (file.size < 4) {
+          throw new Error(`"${file.name}" appears empty or incomplete.`);
+        }
+
         const buffer = await file.arrayBuffer();
+        const header = new Uint8Array(buffer, 0, 4);
+        const isZip =
+          header[0] === 0x50 &&
+          header[1] === 0x4b &&
+          (header[2] === 0x03 || header[2] === 0x05 || header[2] === 0x07);
+        if (!isZip) {
+          throw new Error(
+            `"${file.name}" is not a valid EPUB archive (it may be corrupted, renamed, or still downloading).`
+          );
+        }
+
         const parsed = await parseEpubFile(buffer);
         parsed.blobUrls.forEach((u) => URL.revokeObjectURL(u));
 
@@ -117,11 +137,11 @@ export const App: React.FC = () => {
       setBooks(updated);
     } catch (err) {
       console.error(err);
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Import failed. Please ensure the file is a valid DRM-free .epub.'
-      );
+      const rawMsg = err instanceof Error ? err.message : '';
+      const friendly = rawMsg.includes('end of central directory')
+        ? 'This file is corrupted, incomplete, or not a valid EPUB (ZIP) archive. Please try a different DRM-free .epub file.'
+        : rawMsg || 'Import failed. Please ensure the file is a valid DRM-free .epub.';
+      setErrorMsg(friendly);
     } finally {
       setIsImporting(false);
     }
