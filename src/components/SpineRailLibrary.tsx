@@ -62,10 +62,10 @@ export const SpineRailLibrary: React.FC<SpineRailLibraryProps> = ({
     }
   };
 
-  // Compute slightly varied spine height for authentic physical bookshelf rhythm
+  // Compute slightly varied spine height that fits cleanly inside a single screen
   const getSpineHeight = (book: LibraryBookRecord, idx: number) => {
-    const base = 260;
-    const bonus = Math.min(84, book.chapterCount * 14) + ((idx * 23) % 34);
+    const base = 196;
+    const bonus = Math.min(48, book.chapterCount * 8) + ((idx * 17) % 24);
     return base + bonus;
   };
 
