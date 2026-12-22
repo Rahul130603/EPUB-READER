@@ -72,6 +72,12 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [activeSmilId, setActiveSmilId] = useState<string | null>(null);
+  const useTtsForBook = useMemo(
+    () => Boolean(book.isDemo && activeMode === 'media-overlay'),
+    [book.isDemo]
+  );
+  const ttsIndexRef = useRef(0);
+  const ttsActiveRef = useRef(false);
 
   // Interactive reset key
   const [iframeKey, setIframeKey] = useState(0);
@@ -185,11 +191,21 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     }
     setIsPlaying(false);
     setActiveSmilId(null);
+    ttsActiveRef.current = false;
+    window.speechSynthesis?.cancel();
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
   }, [chapterIndex]);
+
+  // Stop speech cleanly on unmount
+  useEffect(() => {
+    return () => {
+      ttsActiveRef.current = false;
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
 
   const goNext = useCallback(() => {
     if (isSpreadPaginated) {
@@ -317,6 +333,52 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     });
   }, [activeSmilId, activeMode, chapter]);
 
+  // Speak SMIL segments using browser Web Speech API (used for demo book so real voice plays!)
+  const speakFromIndex = useCallback(
+    (startIdx: number) => {
+      if (!chapter?.smilPars.length || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      ttsActiveRef.current = true;
+      ttsIndexRef.current = startIdx;
+      setIsPlaying(true);
+
+      const speakNext = (idx: number) => {
+        if (!ttsActiveRef.current || idx >= chapter.smilPars.length) {
+          ttsActiveRef.current = false;
+          setIsPlaying(false);
+          setActiveSmilId(null);
+          return;
+        }
+        const par = chapter.smilPars[idx];
+        const el = articleRef.current?.querySelector(`#${CSS.escape(par.textId)}`);
+        const text = el?.textContent?.trim() ?? '';
+        setActiveSmilId(par.textId);
+        setAudioCurrentTime(par.clipBegin);
+        ttsIndexRef.current = idx;
+
+        if (!text) {
+          speakNext(idx + 1);
+          return;
+        }
+
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.rate = playbackRate;
+        utter.lang = parsed.metadata.language || 'en-US';
+        utter.onend = () => {
+          if (ttsActiveRef.current) speakNext(idx + 1);
+        };
+        utter.onerror = () => {
+          ttsActiveRef.current = false;
+          setIsPlaying(false);
+        };
+        window.speechSynthesis.speak(utter);
+      };
+
+      speakNext(startIdx);
+    },
+    [chapter, playbackRate, parsed.metadata.language]
+  );
+
   // Intercept internal EPUB links (TOC / footnote / chapter links) so browser never navigates away,
   // and handle Media Overlay sentence-click audio seeking.
   const handleArticleClick = useCallback(
@@ -343,20 +405,38 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
         }
       }
 
-      if (activeMode !== 'media-overlay' || !chapter?.smilPars.length || !audioRef.current) return;
+      if (activeMode !== 'media-overlay' || !chapter?.smilPars.length) return;
       const target = (e.target as HTMLElement).closest('[id]');
       if (!target) return;
-      const par = chapter.smilPars.find((p) => p.textId === target.id);
-      if (par) {
+      const parIdx = chapter.smilPars.findIndex((p) => p.textId === target.id);
+      if (parIdx === -1) return;
+
+      if (useTtsForBook) {
+        speakFromIndex(parIdx);
+        return;
+      }
+
+      const par = chapter.smilPars[parIdx];
+      if (audioRef.current) {
         audioRef.current.currentTime = par.clipBegin;
         audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
         setActiveSmilId(par.textId);
       }
     },
-    [activeMode, chapter, parsed.chapters]
+    [activeMode, chapter, parsed.chapters, useTtsForBook, speakFromIndex]
   );
 
   const togglePlay = () => {
+    if (useTtsForBook) {
+      if (isPlaying) {
+        ttsActiveRef.current = false;
+        window.speechSynthesis?.cancel();
+        setIsPlaying(false);
+      } else {
+        speakFromIndex(ttsIndexRef.current >= (chapter?.smilPars.length ?? 0) ? 0 : ttsIndexRef.current);
+      }
+      return;
+    }
     const audio = audioRef.current;
     if (!audio) return;
     if (isPlaying) {

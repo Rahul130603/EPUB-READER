@@ -600,17 +600,23 @@ button {
 .corner-chapter-meta {
   font-size: 0.76rem;
   color: var(--fg-muted);
-  max-width: 260px;
+  max-width: 190px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (max-width: 1180px) {
+  .corner-chapter-meta {
+    display: none;
+  }
 }
 
 /* 1. Reflowable Reading Stage */
 .reflow-scroll-area {
   flex: 1;
   overflow-y: auto;
-  padding: 84px 24px 132px;
+  padding: 96px 24px 156px;
   scroll-behavior: smooth;
 }
 
