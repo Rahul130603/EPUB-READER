@@ -88,6 +88,12 @@ export const App: React.FC = () => {
     try {
       const list = Array.from(files);
       for (const file of list) {
+        if (file.name.startsWith('._')) {
+          const realName = file.name.slice(2);
+          throw new Error(
+            `"${file.name}" is a macOS metadata file from __MACOSX (not the book). Please select "${realName}" outside the __MACOSX folder.`
+          );
+        }
         if (!file.name.toLowerCase().endsWith('.epub')) {
           throw new Error(
             `"${file.name}" is not an .epub file. Please import a valid DRM-free .epub book.`
