@@ -98,14 +98,22 @@ export const App: React.FC = () => {
         }
 
         const buffer = await file.arrayBuffer();
-        const header = new Uint8Array(buffer, 0, 4);
+        const header = new Uint8Array(buffer, 0, Math.min(16, buffer.byteLength));
         const isZip =
           header[0] === 0x50 &&
           header[1] === 0x4b &&
           (header[2] === 0x03 || header[2] === 0x05 || header[2] === 0x07);
         if (!isZip) {
+          const textPeek = new TextDecoder('utf-8', { fatal: false }).decode(header).trim();
+          const sizeKB = Math.max(1, Math.round(file.size / 1024));
+          let reason = 'not a ZIP-based EPUB archive';
+          if (textPeek.startsWith('%PDF')) reason = 'this is actually a PDF file renamed to .epub';
+          else if (textPeek.toLowerCase().startsWith('<!doc') || textPeek.toLowerCase().startsWith('<html'))
+            reason = 'this is an HTML webpage saved as .epub (incomplete download)';
+          else if (header[0] === 0x52 && header[1] === 0x61 && header[2] === 0x72)
+            reason = 'this is a RAR archive, not an EPUB';
           throw new Error(
-            `"${file.name}" is not a valid EPUB archive (it may be corrupted, renamed, or still downloading).`
+            `"${file.name}" (${sizeKB} KB) could not be opened: ${reason}.`
           );
         }
 
@@ -193,16 +201,19 @@ export const App: React.FC = () => {
             transform: 'translateX(-50%)',
             background: '#a44a3f',
             color: '#fff',
-            padding: '10px 18px',
-            borderRadius: '999px',
+            padding: '12px 18px',
+            borderRadius: '14px',
+            maxWidth: 'min(440px, calc(100vw - 28px))',
+            width: 'max-content',
+            lineHeight: 1.45,
             fontSize: '0.82rem',
             zIndex: 999,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+            boxShadow: '0 12px 32px rgba(0,0,0,0.32)',
             cursor: 'pointer',
           }}
           onClick={() => setErrorMsg(null)}
         >
-          {errorMsg} (click to dismiss)
+          {errorMsg} <span style={{ opacity: 0.78 }}>(tap to dismiss)</span>
         </div>
       )}
 

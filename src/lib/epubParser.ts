@@ -132,6 +132,14 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
     return el?.textContent?.trim() ?? '';
   };
 
+  const getDcText = (localName: string): string => {
+    const byNs = opfDoc.getElementsByTagNameNS('*', localName)[0]?.textContent?.trim();
+    if (byNs) return byNs;
+    const byTag = opfDoc.getElementsByTagName(`dc:${localName}`)[0]?.textContent?.trim();
+    if (byTag) return byTag;
+    return getText(`metadata > ${localName}`) || getText(localName);
+  };
+
   // Check rendition:layout metadata
   let renditionLayout = 'reflowable' as 'reflowable' | 'pre-paginated';
   let renditionSpread = 'auto';
@@ -157,28 +165,11 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
     | 'default';
 
   const metadata: EpubMetadata = {
-    title:
-      getText('metadata > title') ||
-      getText('title') ||
-      opfDoc.getElementsByTagName('dc:title')[0]?.textContent?.trim() ||
-      'Untitled Book',
-    author:
-      getText('metadata > creator') ||
-      getText('creator') ||
-      opfDoc.getElementsByTagName('dc:creator')[0]?.textContent?.trim() ||
-      'Unknown Author',
-    language:
-      getText('metadata > language') ||
-      opfDoc.getElementsByTagName('dc:language')[0]?.textContent?.trim() ||
-      'en',
-    publisher:
-      getText('metadata > publisher') ||
-      opfDoc.getElementsByTagName('dc:publisher')[0]?.textContent?.trim() ||
-      undefined,
-    description:
-      getText('metadata > description') ||
-      opfDoc.getElementsByTagName('dc:description')[0]?.textContent?.trim() ||
-      undefined,
+    title: getDcText('title') || 'Untitled Book',
+    author: getDcText('creator') || 'Unknown Author',
+    language: getDcText('language') || 'en',
+    publisher: getDcText('publisher') || undefined,
+    description: getDcText('description') || undefined,
     renditionLayout,
     renditionSpread,
     pageProgressionDirection: pageProgDir,
