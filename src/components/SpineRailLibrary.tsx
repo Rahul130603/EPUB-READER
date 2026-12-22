@@ -255,7 +255,7 @@ export const SpineRailLibrary: React.FC<SpineRailLibraryProps> = ({
         <section className="spine-rail-section">
           <div className="spine-rail-label">
             <span>Spine Rail</span>
-            <span>{filteredBooks.length} on shelf • Click spine to preview, double-click to open</span>
+            <span>{filteredBooks.length} on shelf • Click preview · 2× open</span>
           </div>
 
           <div className="spine-shelf">
@@ -273,9 +273,27 @@ export const SpineRailLibrary: React.FC<SpineRailLibraryProps> = ({
                   onDoubleClick={() => onOpenBook(book)}
                   title={`${book.title} — ${EPUB_TYPE_META[book.epubType].label}`}
                 >
-                  <span className="spine-type-icon">
-                    <EpubTypeIcon type={book.epubType} size={13} />
-                  </span>
+                  {book.coverDataUrl && (
+                    <img
+                      src={book.coverDataUrl}
+                      alt=""
+                      aria-hidden="true"
+                      className="spine-cover-bg"
+                    />
+                  )}
+                  <span className="spine-cover-scrim" aria-hidden="true" />
+
+                  <div className="spine-top-stack">
+                    {book.coverDataUrl ? (
+                      <div className="spine-mini-cover">
+                        <img src={book.coverDataUrl} alt="" aria-hidden="true" />
+                      </div>
+                    ) : null}
+                    <span className="spine-type-icon" title={EPUB_TYPE_META[book.epubType].label}>
+                      <EpubTypeIcon type={book.epubType} size={11} />
+                    </span>
+                  </div>
+
                   <span className="spine-title">{book.title}</span>
                   <span className="spine-pct">{book.progressPercent}%</span>
                 </button>

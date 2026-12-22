@@ -392,18 +392,74 @@ button {
   position: relative;
   width: 68px;
   flex-shrink: 0;
-  border-radius: 4px 6px 2px 2px;
-  padding: 16px 8px;
+  border-radius: 5px 6px 2px 2px;
+  padding: 10px 6px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   color: #f6f2e8;
   box-shadow: var(--shadow-spine);
   cursor: pointer;
+  overflow: hidden;
   transition: transform 0.35s var(--ease-spring), filter 0.25s, box-shadow 0.35s var(--ease-atelier);
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
-  border-right: 1px solid rgba(0, 0, 0, 0.22);
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+  border-right: 1px solid rgba(0, 0, 0, 0.26);
+}
+
+.spine-cover-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+  filter: saturate(1.15) blur(1px);
+  transform: scale(1.08);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.spine-cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(16, 18, 16, 0.45) 0%,
+    rgba(16, 18, 16, 0.62) 48%,
+    rgba(16, 18, 16, 0.78) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.spine-top-stack {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.spine-mini-cover {
+  width: 44px;
+  height: 58px;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: #1a1a1a;
+  flex-shrink: 0;
+}
+
+.spine-mini-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .spine-book:hover {
@@ -413,16 +469,19 @@ button {
 }
 
 .spine-book.selected {
-  transform: translateY(-26px);
+  transform: translateY(-24px);
   box-shadow: 0 22px 40px -14px rgba(0, 0, 0, 0.45), 0 0 0 2px var(--accent-primary);
   z-index: 5;
 }
 
 .spine-type-icon {
-  width: 26px;
-  height: 26px;
+  position: relative;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.24);
+  background: rgba(0, 0, 0, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -430,27 +489,32 @@ button {
 }
 
 .spine-title {
+  position: relative;
+  z-index: 2;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   font-family: var(--font-serif);
-  font-size: 0.86rem;
+  font-size: 0.78rem;
   font-weight: 500;
   letter-spacing: 0.02em;
-  max-height: 155px;
+  min-height: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  padding: 8px 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  padding: 2px 0;
 }
 
 .spine-pct {
-  font-size: 0.66rem;
+  position: relative;
+  z-index: 2;
+  font-size: 0.64rem;
   font-weight: 600;
-  opacity: 0.85;
+  opacity: 0.92;
   letter-spacing: 0.04em;
+  flex-shrink: 0;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 .spine-import-slot {
@@ -1326,16 +1390,19 @@ button {
     gap: 10px;
   }
   .spine-book {
-    width: 56px;
-    padding: 12px 6px;
+    width: 60px;
+    padding: 8px 4px;
+  }
+  .spine-mini-cover {
+    width: 38px;
+    height: 48px;
   }
   .spine-import-slot {
-    width: 56px;
-    height: 190px;
+    width: 60px;
+    height: 196px;
   }
   .spine-title {
-    font-size: 0.8rem;
-    max-height: 140px;
+    font-size: 0.74rem;
   }
   .library-footer-note {
     flex-direction: column;
