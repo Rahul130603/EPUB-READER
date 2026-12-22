@@ -8,4 +8,7 @@ export default defineConfig({
     strictPort: false,
     open: false,
   },
+  preview: {
+    allowedHosts: true,
+  },
 });
