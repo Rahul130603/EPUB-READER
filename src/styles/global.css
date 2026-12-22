@@ -579,7 +579,6 @@ button {
   justify-content: space-between;
   align-items: center;
   padding-top: 10px;
-  padding-right: 76px;
   border-top: 1px solid var(--border-hairline);
 }
 
