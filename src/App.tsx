@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AdaptiveReader } from './components/AdaptiveReader';
+import { BrandLogoMark } from './components/BrandLogo';
 import { SpineRailLibrary } from './components/SpineRailLibrary';
 import { parseEpubFile } from './lib/epubParser';
 import { generateDemoLibrary } from './lib/sampleBooks';
@@ -234,6 +235,7 @@ export const App: React.FC = () => {
             gap: 12,
           }}
         >
+          <BrandLogoMark size={52} />
           <span
             style={{
               fontFamily: 'var(--font-serif)',

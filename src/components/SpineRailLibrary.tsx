@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Moon, Plus, Sun, Trash2, Upload } from 'lucide-react';
 import type { EpubType, LibraryBookRecord, ThemeMode } from '../types/epub';
 import { EPUB_TYPE_META, EpubTypeIcon } from './TypeBadge';
+import { BrandLogo } from './BrandLogo';
 
 interface SpineRailLibraryProps {
   books: LibraryBookRecord[];
@@ -100,10 +101,7 @@ export const SpineRailLibrary: React.FC<SpineRailLibraryProps> = ({
 
       {/* Minimal Header */}
       <header className="library-header">
-        <div className="brand-mark">
-          <span className="brand-wordmark">Vellum</span>
-          <span className="brand-sub">Adaptive EPUB Atelier</span>
-        </div>
+        <BrandLogo size={36} showSubtitle />
 
         <div className="header-actions">
           <button
