@@ -62,7 +62,7 @@ function makeCoverSvgDataUrl(title: string, subtitle: string, bg: string, accent
       .split(' ')
       .slice(2)
       .join(' ')}</text>
-    <text x="52" y="528" fill="#f5f0e6" opacity="0.65" font-family="sans-serif" font-size="12" letter-spacing="2">VELLUM DEMO EDITION</text>
+    <text x="52" y="528" fill="#f5f0e6" opacity="0.65" font-family="sans-serif" font-size="12" letter-spacing="2">LEAFMARK DEMO EDITION</text>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
@@ -313,7 +313,7 @@ async function createMediaOverlayDemo(): Promise<ArrayBuffer> {
   <p id="s2">Each soft chime marks a new SMIL clip segment inside the EPUB 3 media overlay file — just like narrated audiobooks and storybooks.</p>
   <p id="s3">You can tap any sentence directly to jump the audio playback straight to that exact timestamp.</p>
   <p id="s4">Speed controls in the dock let you listen comfortably at 0.75x, 1.0x, 1.25x, 1.5x, or 2.0x.</p>
-  <p id="s5">When a real EPUB 3 book with recorded narration is imported, Vellum automatically switches to this Listening Room mode.</p>
+  <p id="s5">When a real EPUB 3 book with recorded narration is imported, Leafmark automatically switches to this Listening Room mode.</p>
 </body></html>`
   );
   zip.file(

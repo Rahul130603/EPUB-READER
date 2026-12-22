@@ -5,8 +5,8 @@ interface BrandLogoProps {
   showSubtitle?: boolean;
 }
 
-/** Custom Vellum geometric brand mark — open folio pages forming a "V" with bookmark ribbon */
-export const BrandLogoMark: React.FC<{ size?: number }> = ({ size = 34 }) => (
+/** Custom Leafmark geometric brand mark — folded book leaf with spine vein & bookmark notch */
+export const BrandLogoMark: React.FC<{ size?: number }> = ({ size = 36 }) => (
   <svg
     width={size}
     height={size}
@@ -16,33 +16,30 @@ export const BrandLogoMark: React.FC<{ size?: number }> = ({ size = 34 }) => (
     aria-hidden="true"
     style={{ flexShrink: 0, display: 'block' }}
   >
-    <rect width="64" height="64" rx="14" fill="var(--fg-primary)" />
+    <rect width="64" height="64" rx="16" fill="var(--accent-primary)" />
+    <path d="M18 46C18 28 30 16 48 16C48 34 36 46 18 46Z" fill="var(--bg-canvas)" />
+    <path d="M21 43L43 21" stroke="var(--fg-primary)" strokeWidth="2.6" strokeLinecap="round" />
     <path
-      d="M13 19C20 19 26 21 32 26V46.5C26 42 20 40 13 40V19Z"
-      stroke="var(--bg-canvas)"
-      strokeWidth="3.2"
+      d="M31 20L36 25L31 30"
+      stroke="var(--accent-primary)"
+      strokeWidth="2.5"
+      strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <path
-      d="M51 19C44 19 38 21 32 26V46.5C38 42 44 40 51 40V19Z"
-      stroke="var(--bg-canvas)"
-      strokeWidth="3.2"
-      strokeLinejoin="round"
-    />
-    <path d="M29 13H35V32.5L32 29L29 32.5V13Z" fill="var(--accent-primary)" />
+    <circle cx="19" cy="45" r="2.2" fill="var(--fg-primary)" />
   </svg>
 );
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 34, showSubtitle = true }) => (
+export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 36, showSubtitle = true }) => (
   <div className="brand-mark" style={{ alignItems: 'center', gap: 12 }}>
     <BrandLogoMark size={size} />
     <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
       <span className="brand-wordmark" style={{ lineHeight: 1.05 }}>
-        Vellum
+        Leafmark
       </span>
       {showSubtitle && (
         <span className="brand-sub" style={{ marginTop: 3 }}>
-          Adaptive EPUB Atelier
+          Adaptive EPUB Reader
         </span>
       )}
     </div>

@@ -244,7 +244,7 @@ export const App: React.FC = () => {
               letterSpacing: '-0.02em',
             }}
           >
-            Vellum
+            Leafmark
           </span>
           <span style={{ fontSize: '0.78rem', color: 'var(--fg-muted)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>
             Preparing your reading desk…
