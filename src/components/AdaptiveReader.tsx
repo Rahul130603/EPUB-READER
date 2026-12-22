@@ -72,10 +72,6 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [activeSmilId, setActiveSmilId] = useState<string | null>(null);
-  const useTtsForBook = useMemo(
-    () => Boolean(book.isDemo && activeMode === 'media-overlay'),
-    [book.isDemo]
-  );
   const ttsIndexRef = useRef(0);
   const ttsActiveRef = useRef(false);
 
@@ -105,6 +101,11 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     if (chapter.isPrePaginated) return 'fixed-layout';
     return 'reflowable';
   }, [chapter, parsed.primaryType]);
+
+  const useTtsForBook = useMemo(
+    () => Boolean(book.isDemo && activeMode === 'media-overlay'),
+    [book.isDemo, activeMode]
+  );
 
   const isSpreadPaginated = activeMode === 'reflowable' && settings.viewMode === 'page';
 
