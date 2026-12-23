@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Moon, Plus, Sun, Trash2, Upload } from 'lucide-react';
+import { Accessibility, ArrowUpRight, Moon, Plus, Sun, Trash2, Upload } from 'lucide-react';
 import type { EpubType, LibraryBookRecord, ThemeMode } from '../types/epub';
 import { EPUB_TYPE_META, EpubTypeIcon } from './TypeBadge';
 import { BrandLogo } from './BrandLogo';
@@ -181,9 +181,23 @@ export const SpineRailLibrary: React.FC<SpineRailLibraryProps> = ({
 
                 <div className="hero-meta">
                   <div>
-                    <div className="epub-type-pill">
-                      <EpubTypeIcon type={activeBook.epubType} size={12} />
-                      {EPUB_TYPE_META[activeBook.epubType].label}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <div className="epub-type-pill">
+                        <EpubTypeIcon type={activeBook.epubType} size={12} />
+                        {EPUB_TYPE_META[activeBook.epubType].label}
+                      </div>
+                      {activeBook.isAccessible && (
+                        <div
+                          className="epub-type-pill"
+                          style={{
+                            borderColor: 'var(--accent-secondary)',
+                            color: 'var(--accent-secondary)',
+                          }}
+                        >
+                          <Accessibility size={12} />
+                          WCAG AA
+                        </div>
+                      )}
                     </div>
                     <h1 className="hero-title">{activeBook.title}</h1>
                     <p className="hero-author">{activeBook.author}</p>

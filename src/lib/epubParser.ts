@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import type {
+  AccessibilityInfo,
   EpubChapter,
   EpubMetadata,
   EpubTocItem,
@@ -140,9 +141,15 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
     return getText(`metadata > ${localName}`) || getText(localName);
   };
 
-  // Check rendition:layout metadata
+  // Check rendition:layout & EPUB Accessibility metadata
   let renditionLayout = 'reflowable' as 'reflowable' | 'pre-paginated';
   let renditionSpread = 'auto';
+  const accessModes: string[] = [];
+  const a11yFeatures: string[] = [];
+  let a11yHazard: string | undefined;
+  let a11ySummary: string | undefined;
+  let conformsTo: string | undefined;
+
   opfDoc.querySelectorAll('meta').forEach((m) => {
     const prop = m.getAttribute('property') ?? '';
     const name = m.getAttribute('name') ?? '';
@@ -156,6 +163,23 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
     if (name === 'fixed-layout' && val === 'true') {
       renditionLayout = 'pre-paginated';
     }
+    if (prop === 'schema:accessMode' && val && !accessModes.includes(val)) {
+      accessModes.push(val);
+    }
+    if (prop === 'schema:accessibilityFeature' && val && !a11yFeatures.includes(val)) {
+      a11yFeatures.push(val);
+    }
+    if (prop === 'schema:accessibilityHazard' && val) {
+      a11yHazard = val;
+    }
+    if (prop === 'schema:accessibilitySummary' && val) {
+      a11ySummary = val;
+    }
+  });
+
+  opfDoc.querySelectorAll('link[rel="dcterms:conformsTo"]').forEach((l) => {
+    const href = l.getAttribute('href')?.trim();
+    if (href) conformsTo = href;
   });
 
   const spineEl = opfDoc.querySelector('spine');
@@ -256,6 +280,10 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
   const spineRefs = Array.from(opfDoc.querySelectorAll('spine > itemref'));
   const chapters: EpubChapter[] = [];
   const detectedSet = new Set<EpubType>();
+  let totalImages = 0;
+  let totalImagesWithAlt = 0;
+  let totalAriaLandmarks = 0;
+  let hasLangTag = Boolean(metadata.language);
 
   for (let i = 0; i < spineRefs.length; i++) {
     const ref = spineRefs[i];
@@ -367,14 +395,25 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
       }
     }
 
-    // Inline images (img[src], image[href], source[src])
+    // Inline images (img[src], image[href], source[src]) & scan accessibility stats
     const imgs = Array.from(finalDoc.querySelectorAll('img'));
     for (const img of imgs) {
+      totalImages += 1;
+      const alt = img.getAttribute('alt')?.trim();
+      if (alt) totalImagesWithAlt += 1;
       const src = img.getAttribute('src');
       if (!src || src.startsWith('data:') || src.startsWith('http')) continue;
       const imgPath = resolvePath(item.fullPath, src);
       const dataUrl = await getAssetDataUrl(imgPath);
       if (dataUrl) img.setAttribute('src', dataUrl);
+    }
+    totalAriaLandmarks += finalDoc.querySelectorAll('[role], main, aside, figure, nav').length;
+    if (
+      finalDoc.documentElement?.getAttribute('lang') ||
+      finalDoc.documentElement?.getAttribute('xml:lang') ||
+      finalDoc.querySelector('[lang], [xml\\:lang]')
+    ) {
+      hasLangTag = true;
     }
 
     // Extract title
@@ -480,11 +519,24 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
   }
 
   const accentColor = pickAccentForType(primaryType, metadata.title);
+  const accessibility: AccessibilityInfo = {
+    isAccessible: Boolean(conformsTo || a11yFeatures.length >= 2 || a11ySummary),
+    conformsTo,
+    accessModes,
+    features: a11yFeatures,
+    hazard: a11yHazard,
+    summary: a11ySummary,
+    imageCount: totalImages,
+    imagesWithAlt: totalImagesWithAlt,
+    ariaLandmarkCount: totalAriaLandmarks,
+    hasLangTag,
+  };
 
   return {
     metadata,
     primaryType,
     detectedTypes,
+    accessibility,
     coverDataUrl,
     accentColor,
     chapters,

@@ -1182,6 +1182,91 @@ button {
   color: #fff;
 }
 
+/* EPUB 3 Accessibility Certificate Popover */
+.a11y-popover {
+  position: fixed;
+  top: 64px;
+  left: 24px;
+  width: min(340px, calc(100vw - 32px));
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-proof);
+  padding: 16px;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: dockPop 0.22s var(--ease-atelier);
+}
+
+.a11y-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.a11y-cert-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sage);
+  color: var(--fg-primary);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.a11y-summary {
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--fg-secondary);
+}
+
+.a11y-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.a11y-stat {
+  background: var(--bg-surface);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.a11y-stat strong {
+  font-size: 0.88rem;
+  color: var(--fg-primary);
+}
+
+.a11y-stat span {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+.a11y-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.a11y-feat-chip {
+  font-size: 0.68rem;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  color: var(--fg-secondary);
+}
+
 /* Side Drawer (TOC / Search / Bookmarks) */
 .drawer-backdrop {
   position: fixed;

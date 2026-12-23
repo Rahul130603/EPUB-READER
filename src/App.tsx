@@ -134,6 +134,7 @@ export const App: React.FC = () => {
           language: parsed.metadata.language,
           epubType: parsed.primaryType,
           detectedTypes: parsed.detectedTypes,
+          isAccessible: parsed.accessibility.isAccessible,
           coverDataUrl: parsed.coverDataUrl,
           accentColor: parsed.accentColor,
           chapterCount: parsed.chapters.length,

@@ -63,6 +63,19 @@ export interface EpubBookmark {
   createdAt: number;
 }
 
+export interface AccessibilityInfo {
+  isAccessible: boolean;
+  conformsTo?: string;
+  accessModes: string[];
+  features: string[];
+  hazard?: string;
+  summary?: string;
+  imageCount: number;
+  imagesWithAlt: number;
+  ariaLandmarkCount: number;
+  hasLangTag: boolean;
+}
+
 export interface LibraryBookRecord {
   id: string;
   title: string;
@@ -70,6 +83,7 @@ export interface LibraryBookRecord {
   language: string;
   epubType: EpubType;
   detectedTypes: EpubType[];
+  isAccessible?: boolean;
   coverDataUrl?: string;
   accentColor: string;
   chapterCount: number;
@@ -88,6 +102,7 @@ export interface ParsedEpub {
   metadata: EpubMetadata;
   primaryType: EpubType;
   detectedTypes: EpubType[];
+  accessibility: AccessibilityInfo;
   coverDataUrl?: string;
   accentColor: string;
   chapters: EpubChapter[];

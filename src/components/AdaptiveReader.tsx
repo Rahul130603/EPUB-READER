@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Accessibility,
   ArrowLeft,
   Bookmark,
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  X,
 } from 'lucide-react';
 import type {
   EpubBookmark,
@@ -55,6 +57,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
   const [drawerTab, setDrawerTab] = useState<'toc' | 'search' | 'bookmarks'>('toc');
   const [bookmarks, setBookmarks] = useState<EpubBookmark[]>(book.bookmarks ?? []);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showA11yPanel, setShowA11yPanel] = useState(false);
 
   // Fixed-layout state & auto-fit stage measurement
   const [fxlSpread, setFxlSpread] = useState(() =>
@@ -529,6 +532,20 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
             <EpubTypeIcon type={activeMode} size={13} />
             <span>{EPUB_TYPE_META[activeMode].label}</span>
           </span>
+          {parsed.accessibility.isAccessible && (
+            <button
+              className={`corner-pill ${showA11yPanel ? 'active' : ''}`}
+              onClick={() => setShowA11yPanel((s) => !s)}
+              title="View EPUB 3 Accessibility report"
+              style={{
+                borderColor: 'var(--accent-secondary)',
+                color: 'var(--accent-secondary)',
+              }}
+            >
+              <Accessibility size={13} />
+              <span>WCAG AA</span>
+            </button>
+          )}
           <span className="corner-chapter-meta">{chapter?.title}</span>
         </div>
 
@@ -786,6 +803,70 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
       />
+
+      {/* EPUB 3 Accessibility Certificate Popover */}
+      {showA11yPanel && (
+        <div className="a11y-popover" role="dialog" aria-label="EPUB 3 Accessibility Info">
+          <div className="a11y-popover-head">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600 }}>
+              <Accessibility size={16} color="var(--accent-secondary)" />
+              EPUB 3 Accessible
+            </span>
+            <button
+              className="icon-btn"
+              style={{ width: 28, height: 28 }}
+              onClick={() => setShowA11yPanel(false)}
+              aria-label="Close accessibility info"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          {parsed.accessibility.conformsTo && (
+            <div className="a11y-cert-pill">
+              <ShieldCheck size={13} />
+              {parsed.accessibility.conformsTo.toLowerCase().includes('wcag-aa')
+                ? 'WCAG 2.1 Level AA · EPUB Accessibility 1.0'
+                : parsed.accessibility.conformsTo}
+            </div>
+          )}
+
+          {parsed.accessibility.summary && (
+            <p className="a11y-summary">{parsed.accessibility.summary}</p>
+          )}
+
+          <div className="a11y-stats-grid">
+            <div className="a11y-stat">
+              <strong>
+                {parsed.accessibility.imagesWithAlt} / {parsed.accessibility.imageCount}
+              </strong>
+              <span>Images w/ Alt</span>
+            </div>
+            <div className="a11y-stat">
+              <strong>{parsed.accessibility.ariaLandmarkCount}</strong>
+              <span>ARIA Landmarks</span>
+            </div>
+            <div className="a11y-stat">
+              <strong>{parsed.accessibility.hazard ?? 'none'}</strong>
+              <span>Hazard</span>
+            </div>
+            <div className="a11y-stat">
+              <strong>{parsed.accessibility.hasLangTag ? 'Tagged' : 'Missing'}</strong>
+              <span>Language</span>
+            </div>
+          </div>
+
+          {parsed.accessibility.features.length > 0 && (
+            <div className="a11y-features">
+              {parsed.accessibility.features.map((feat) => (
+                <span key={feat} className="a11y-feat-chip">
+                  {feat}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Side Drawer (TOC / Search / Bookmarks) */}
       <ReaderDrawer
