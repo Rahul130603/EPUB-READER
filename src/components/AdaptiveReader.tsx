@@ -430,7 +430,84 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     [activeMode, chapter, parsed.chapters, useTtsForBook, speakFromIndex]
   );
 
+  // Built-in Voice (Web Speech API) for Reflowable & EPUB 3 Accessible books
+  const speakReflowableChapter = useCallback(() => {
+    const container = isSpreadPaginated ? spreadColumnsRef.current : articleRef.current;
+    if (!container || !('speechSynthesis' in window)) return;
+
+    window.speechSynthesis.cancel();
+    container.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
+
+    // Build ordered speech queue including headings, paragraphs, alt-text images, captions & table rows
+    const queue: Array<{ el: Element; text: string; lang: string }> = [];
+    const defaultLang = parsed.metadata.language || 'en-US';
+    const nodes = container.querySelectorAll('h1, h2, h3, p, blockquote, li, img[alt], figcaption, caption');
+
+    nodes.forEach((node) => {
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'img') {
+        const alt = node.getAttribute('alt')?.trim();
+        if (alt) {
+          queue.push({ el: node, text: `Image description: ${alt}`, lang: defaultLang });
+        }
+        return;
+      }
+      const txt = node.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+      if (!txt) return;
+      const nodeLang =
+        node.getAttribute('lang') ||
+        node.getAttribute('xml:lang') ||
+        node.closest('[lang]')?.getAttribute('lang') ||
+        defaultLang;
+      queue.push({ el: node, text: txt, lang: nodeLang });
+    });
+
+    if (queue.length === 0) return;
+    ttsActiveRef.current = true;
+    setIsPlaying(true);
+
+    const speakItem = (idx: number) => {
+      container.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
+      if (!ttsActiveRef.current || idx >= queue.length) {
+        ttsActiveRef.current = false;
+        setIsPlaying(false);
+        return;
+      }
+      const item = queue[idx];
+      item.el.classList.add('smil-active');
+      if (!isSpreadPaginated) {
+        item.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      const utter = new SpeechSynthesisUtterance(item.text);
+      utter.rate = playbackRate;
+      utter.lang = item.lang;
+      utter.onend = () => {
+        if (ttsActiveRef.current) speakItem(idx + 1);
+      };
+      utter.onerror = () => {
+        ttsActiveRef.current = false;
+        setIsPlaying(false);
+      };
+      window.speechSynthesis.speak(utter);
+    };
+
+    speakItem(0);
+  }, [isSpreadPaginated, parsed.metadata.language, playbackRate]);
+
   const togglePlay = () => {
+    if (activeMode === 'reflowable') {
+      if (isPlaying) {
+        ttsActiveRef.current = false;
+        window.speechSynthesis?.cancel();
+        spreadColumnsRef.current?.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
+        articleRef.current?.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
+        setIsPlaying(false);
+      } else {
+        speakReflowableChapter();
+      }
+      return;
+    }
     if (useTtsForBook) {
       if (isPlaying) {
         ttsActiveRef.current = false;

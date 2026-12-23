@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  Headphones,
   List,
   Maximize2,
   Minimize2,
@@ -191,9 +192,31 @@ export const MorphingDock: React.FC<MorphingDockProps> = ({
 
         <div className="dock-divider" />
 
-        {/* MODE 1: REFLOWABLE */}
+        {/* MODE 1: REFLOWABLE & EPUB 3 ACCESSIBLE */}
         {mode === 'reflowable' && (
           <>
+            <button
+              className={`dock-btn ${isPlaying ? 'active' : ''}`}
+              onClick={onTogglePlay}
+              title={isPlaying ? 'Pause built-in voice' : 'Listen with built-in voice (reads headings, text & alt text)'}
+            >
+              {isPlaying ? <Pause size={14} /> : <Headphones size={15} />}
+              <span>{isPlaying ? 'Pause' : 'Listen'}</span>
+            </button>
+            {isPlaying && (
+              <>
+                <div className="audio-wave playing" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <button className="dock-btn" onClick={onCycleSpeed} title="Voice speed">
+                  {playbackRate}x
+                </button>
+              </>
+            )}
             <button
               className={`dock-btn ${showTypo ? 'active' : ''}`}
               onClick={() => setShowTypo((s) => !s)}

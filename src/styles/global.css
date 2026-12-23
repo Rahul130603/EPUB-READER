@@ -743,6 +743,64 @@ button {
   color: var(--fg-secondary);
 }
 
+.reflow-article table,
+.reflow-spread-columns table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.1em 0;
+  font-size: 0.86em;
+  break-inside: avoid;
+}
+
+.reflow-article caption,
+.reflow-spread-columns caption {
+  text-align: left;
+  font-weight: 600;
+  margin-bottom: 0.45em;
+  color: var(--fg-secondary);
+}
+
+.reflow-article th,
+.reflow-article td,
+.reflow-spread-columns th,
+.reflow-spread-columns td {
+  border: 1px solid var(--border-strong);
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.reflow-article th,
+.reflow-spread-columns th {
+  background: var(--bg-surface);
+  font-weight: 600;
+}
+
+.reflow-article figure,
+.reflow-spread-columns figure {
+  margin: 1em 0;
+  padding: 12px;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  break-inside: avoid;
+}
+
+.reflow-article figcaption,
+.reflow-spread-columns figcaption {
+  margin-top: 8px;
+  font-size: 0.84em;
+  color: var(--fg-secondary);
+}
+
+.reflow-article .smil-active,
+.reflow-spread-columns .smil-active {
+  background: linear-gradient(transparent 58%, var(--highlight-bg) 58%) !important;
+  box-shadow: inset 0 -2px 0 var(--highlight-line);
+  border-radius: 3px;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
 .chapter-end-nav {
   margin: 56px auto 0;
   padding-top: 28px;
