@@ -58,6 +58,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
   const [bookmarks, setBookmarks] = useState<EpubBookmark[]>(book.bookmarks ?? []);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showA11yPanel, setShowA11yPanel] = useState(false);
+  const [spokenAnnouncement, setSpokenAnnouncement] = useState<string | null>(null);
 
   // Fixed-layout state & auto-fit stage measurement
   const [fxlSpread, setFxlSpread] = useState(() =>
@@ -195,6 +196,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     }
     setIsPlaying(false);
     setActiveSmilId(null);
+    setSpokenAnnouncement(null);
     ttsActiveRef.current = false;
     window.speechSynthesis?.cancel();
     if (audioRef.current) {
@@ -430,7 +432,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     [activeMode, chapter, parsed.chapters, useTtsForBook, speakFromIndex]
   );
 
-  // Built-in Voice (Web Speech API) for Reflowable & EPUB 3 Accessible books
+  // Built-in Accessible Screen Reader Voice (Web Speech API) for Reflowable & EPUB 3 Accessible books
   const speakReflowableChapter = useCallback(() => {
     const container = isSpreadPaginated ? spreadColumnsRef.current : articleRef.current;
     if (!container || !('speechSynthesis' in window)) return;
@@ -438,28 +440,105 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     window.speechSynthesis.cancel();
     container.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
 
-    // Build ordered speech queue including headings, paragraphs, alt-text images, captions & table rows
-    const queue: Array<{ el: Element; text: string; lang: string }> = [];
+    const isA11yBook = parsed.accessibility.isAccessible;
     const defaultLang = parsed.metadata.language || 'en-US';
-    const nodes = container.querySelectorAll('h1, h2, h3, p, blockquote, li, img[alt], figcaption, caption');
+    const availableVoices = window.speechSynthesis.getVoices();
+
+    const pickVoice = (langCode: string): SpeechSynthesisVoice | undefined => {
+      const target = langCode.toLowerCase();
+      return (
+        availableVoices.find((v) => v.lang.toLowerCase().startsWith(target.split('-')[0])) ||
+        availableVoices.find((v) => v.default)
+      );
+    };
+
+    const queue: Array<{ el: Element; text: string; lang: string; badge: string }> = [];
+    const seen = new Set<Element>();
+    const nodes = container.querySelectorAll(
+      'h1, h2, h3, p, blockquote, li, img[alt], figcaption, aside, caption, table'
+    );
+
+    const pushItem = (el: Element, text: string, lang: string, badge: string) => {
+      const cleaned = text.replace(/\s+/g, ' ').trim();
+      if (!cleaned) return;
+      queue.push({ el, text: cleaned, lang, badge });
+    };
 
     nodes.forEach((node) => {
+      if (seen.has(node)) return;
       const tag = node.tagName.toLowerCase();
-      if (tag === 'img') {
-        const alt = node.getAttribute('alt')?.trim();
-        if (alt) {
-          queue.push({ el: node, text: `Image description: ${alt}`, lang: defaultLang });
-        }
-        return;
-      }
-      const txt = node.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-      if (!txt) return;
       const nodeLang =
         node.getAttribute('lang') ||
         node.getAttribute('xml:lang') ||
         node.closest('[lang]')?.getAttribute('lang') ||
         defaultLang;
-      queue.push({ el: node, text: txt, lang: nodeLang });
+
+      // Skip paragraphs already announced inside an aside
+      if (tag === 'p' && node.closest('aside')) return;
+
+      if (tag === 'table') {
+        seen.add(node);
+        const cap = node.querySelector('caption')?.textContent?.trim();
+        const headers = Array.from(node.querySelectorAll('thead th')).map(
+          (th) => th.textContent?.trim() || ''
+        );
+        const rows = Array.from(node.querySelectorAll('tbody tr'));
+        if (isA11yBook) {
+          pushItem(
+            node,
+            `Table${cap ? `: ${cap}` : ''}. ${rows.length} rows, ${headers.length || 'multiple'} columns.`,
+            nodeLang,
+            'Table'
+          );
+          rows.forEach((row, rIdx) => {
+            const cells = Array.from(row.querySelectorAll('td, th')).map((c) =>
+              (c.textContent ?? '').replace(/\s+/g, ' ').trim()
+            );
+            const rowSpeech = cells
+              .map((val, cIdx) => (headers[cIdx] ? `${headers[cIdx]}: ${val}` : val))
+              .join('. ');
+            pushItem(row, `Row ${rIdx + 1}. ${rowSpeech}`, nodeLang, `Table Row ${rIdx + 1}`);
+          });
+        } else {
+          rows.forEach((row) => {
+            pushItem(row, row.textContent ?? '', nodeLang, 'Table Row');
+          });
+        }
+        return;
+      }
+
+      if (tag === 'caption') return;
+
+      if (tag === 'img') {
+        const alt = node.getAttribute('alt')?.trim();
+        if (alt) {
+          pushItem(node, `Graphic: ${alt}`, defaultLang, 'Graphic (Alt Text)');
+        }
+        return;
+      }
+
+      const txt = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (!txt) return;
+
+      if (tag === 'h1') {
+        pushItem(node, isA11yBook ? `Heading level 1: ${txt}` : txt, nodeLang, 'Heading 1');
+      } else if (tag === 'h2') {
+        pushItem(node, isA11yBook ? `Heading level 2: ${txt}` : txt, nodeLang, 'Heading 2');
+      } else if (tag === 'h3') {
+        pushItem(node, isA11yBook ? `Heading level 3: ${txt}` : txt, nodeLang, 'Heading 3');
+      } else if (tag === 'aside') {
+        const label = node.getAttribute('aria-label') || 'Note';
+        pushItem(node, isA11yBook ? `${label}: ${txt}` : txt, nodeLang, label);
+      } else if (tag === 'figcaption') {
+        pushItem(node, isA11yBook ? `Caption: ${txt}` : txt, nodeLang, 'Caption');
+      } else if (tag === 'blockquote') {
+        pushItem(node, isA11yBook ? `Quote: ${txt}` : txt, nodeLang, 'Quote');
+      } else if (node.getAttribute('role') === 'doc-footnote') {
+        pushItem(node, isA11yBook ? `Footnote: ${txt}` : txt, nodeLang, 'Footnote');
+      } else {
+        const langBadge = nodeLang.toLowerCase().startsWith('ta') ? 'Tamil' : 'Text';
+        pushItem(node, txt, nodeLang, langBadge);
+      }
     });
 
     if (queue.length === 0) return;
@@ -471,6 +550,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
       if (!ttsActiveRef.current || idx >= queue.length) {
         ttsActiveRef.current = false;
         setIsPlaying(false);
+        setSpokenAnnouncement(null);
         return;
       }
       const item = queue[idx];
@@ -478,22 +558,28 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
       if (!isSpreadPaginated) {
         item.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
+      setSpokenAnnouncement(`${item.badge} — ${item.text}`);
 
       const utter = new SpeechSynthesisUtterance(item.text);
       utter.rate = playbackRate;
-      utter.lang = item.lang;
+      const resolvedLang = item.lang.toLowerCase().startsWith('ta') ? 'ta-IN' : item.lang;
+      utter.lang = resolvedLang;
+      const voice = pickVoice(resolvedLang);
+      if (voice) utter.voice = voice;
+
       utter.onend = () => {
         if (ttsActiveRef.current) speakItem(idx + 1);
       };
       utter.onerror = () => {
         ttsActiveRef.current = false;
         setIsPlaying(false);
+        setSpokenAnnouncement(null);
       };
       window.speechSynthesis.speak(utter);
     };
 
     speakItem(0);
-  }, [isSpreadPaginated, parsed.metadata.language, playbackRate]);
+  }, [isSpreadPaginated, parsed.accessibility.isAccessible, parsed.metadata.language, playbackRate]);
 
   const togglePlay = () => {
     if (activeMode === 'reflowable') {
@@ -503,6 +589,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
         spreadColumnsRef.current?.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
         articleRef.current?.querySelectorAll('.smil-active').forEach((el) => el.classList.remove('smil-active'));
         setIsPlaying(false);
+        setSpokenAnnouncement(null);
       } else {
         speakReflowableChapter();
       }
@@ -605,11 +692,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
             <ArrowLeft size={14} />
             <span>Shelf</span>
           </button>
-          <span className="corner-pill" style={{ cursor: 'default', gap: 6 }}>
-            <EpubTypeIcon type={activeMode} size={13} />
-            <span>{EPUB_TYPE_META[activeMode].label}</span>
-          </span>
-          {parsed.accessibility.isAccessible && (
+          {parsed.accessibility.isAccessible && activeMode === 'reflowable' ? (
             <button
               className={`corner-pill ${showA11yPanel ? 'active' : ''}`}
               onClick={() => setShowA11yPanel((s) => !s)}
@@ -617,11 +700,33 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
               style={{
                 borderColor: 'var(--accent-secondary)',
                 color: 'var(--accent-secondary)',
+                fontWeight: 600,
               }}
             >
               <Accessibility size={13} />
-              <span>WCAG AA</span>
+              <span>EPUB 3 Accessible</span>
             </button>
+          ) : (
+            <>
+              <span className="corner-pill" style={{ cursor: 'default', gap: 6 }}>
+                <EpubTypeIcon type={activeMode} size={13} />
+                <span>{EPUB_TYPE_META[activeMode].label}</span>
+              </span>
+              {parsed.accessibility.isAccessible && (
+                <button
+                  className={`corner-pill ${showA11yPanel ? 'active' : ''}`}
+                  onClick={() => setShowA11yPanel((s) => !s)}
+                  title="View EPUB 3 Accessibility report"
+                  style={{
+                    borderColor: 'var(--accent-secondary)',
+                    color: 'var(--accent-secondary)',
+                  }}
+                >
+                  <Accessibility size={13} />
+                  <span>WCAG AA</span>
+                </button>
+              )}
+            </>
           )}
           <span className="corner-chapter-meta">{chapter?.title}</span>
         </div>
@@ -842,6 +947,14 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
               srcDoc={chapter.htmlContent}
             />
           </div>
+        </div>
+      )}
+
+      {/* Live Screen Reader Announcement Caption */}
+      {spokenAnnouncement && (
+        <div className="sr-live-caption" aria-live="polite">
+          <Accessibility size={14} style={{ flexShrink: 0, color: 'var(--accent-glow)' }} />
+          <span>{spokenAnnouncement}</span>
         </div>
       )}
 

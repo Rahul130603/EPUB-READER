@@ -1078,6 +1078,36 @@ button {
   background: #fff;
 }
 
+/* Live Screen Reader Announcement Ticker above Dock */
+.sr-live-caption {
+  position: fixed;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100vw - 32px));
+  background: var(--bg-dock);
+  color: var(--fg-dock);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-pill);
+  padding: 7px 16px;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 62;
+  box-shadow: var(--shadow-dock);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: dockPop 0.2s var(--ease-atelier);
+}
+
+.sr-live-caption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ==========================================================================
    MORPHING FLOATING PILL DOCK
    ========================================================================== */
