@@ -406,7 +406,16 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
         const rawHref = anchor.getAttribute('href') ?? '';
         if (rawHref && !rawHref.startsWith('http://') && !rawHref.startsWith('https://') && !rawHref.startsWith('mailto:')) {
           e.preventDefault();
-          const [filePart] = rawHref.split('#');
+          const [filePart, fragPart] = rawHref.split('#');
+          if (fragPart) {
+            const fragMatch = parsed.chapters.findIndex((c) =>
+              c.htmlContent.includes(`id="${fragPart}"`)
+            );
+            if (fragMatch !== -1) {
+              setChapterIndex(fragMatch);
+              return;
+            }
+          }
           if (filePart) {
             const targetName = filePart.split('/').pop()?.toLowerCase() ?? '';
             const matchIdx = parsed.chapters.findIndex(

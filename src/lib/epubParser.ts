@@ -276,8 +276,10 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
     return url;
   }
 
-  // 4. Parse spine chapters
-  const spineRefs = Array.from(opfDoc.querySelectorAll('spine > itemref'));
+  // 4. Parse spine chapters (skip non-linear items like nav.xhtml when linear="no")
+  const spineRefs = Array.from(opfDoc.querySelectorAll('spine > itemref')).filter(
+    (ref) => ref.getAttribute('linear')?.toLowerCase() !== 'no'
+  );
   const chapters: EpubChapter[] = [];
   const detectedSet = new Set<EpubType>();
   let totalImages = 0;
@@ -418,12 +420,7 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
 
     // Extract title
     const heading = finalDoc.querySelector('h1, h2, title');
-    const title = heading?.textContent?.trim() || `Chapter ${i + 1}`;
-
-    // Build HTML content for rendering
-    const htmlContent = hasScriptTag || isPrePaginated
-      ? finalDoc.documentElement.outerHTML
-      : finalDoc.body?.innerHTML ?? rawHtml;
+    const title = heading?.textContent?.trim() || `Chapter ${chapters.length + 1}`;
 
     const plainText = (finalDoc.body?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -434,8 +431,82 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
       detectedSet.add('reflowable');
     }
 
+    // If a reflowable chapter is HUGE (> 120 KB HTML, e.g. whole book packed into 1 XHTML),
+    // split it into crisp readable parts so CSS multi-column layout never hits browser width limits!
+    const isHugeReflow =
+      !isPrePaginated &&
+      !hasScriptTag &&
+      !hasScriptProp &&
+      smilPars.length === 0 &&
+      (finalDoc.body?.innerHTML.length ?? 0) > 120000;
+
+    if (isHugeReflow && finalDoc.body) {
+      // Unwrap single wrapper chain (<main><article><section>...) to reach block children
+      let container: Element = finalDoc.body;
+      while (
+        container.children.length === 1 &&
+        ['main', 'article', 'section', 'div'].includes(container.children[0].tagName.toLowerCase())
+      ) {
+        container = container.children[0];
+      }
+      const blocks = Array.from(container.children);
+      if (blocks.length > 10) {
+        const CHUNK_TARGET_CHARS = 38000;
+        let currentHtml = '';
+        let currentText = '';
+        let partNum = 1;
+        let partTitle = title;
+
+        const flushPart = () => {
+          if (!currentHtml.trim()) return;
+          chapters.push({
+            index: chapters.length,
+            id: `${item.id}-part-${partNum}`,
+            href: item.fullPath,
+            title: partNum === 1 ? partTitle : `${title} (Part ${partNum})`,
+            mediaType: item.mediaType,
+            properties: [...item.properties, ...refProps],
+            hasScript: false,
+            hasMediaOverlay: false,
+            smilPath,
+            smilPars: [],
+            isPrePaginated: false,
+            viewportWidth,
+            viewportHeight,
+            detectedFeatures,
+            htmlContent: currentHtml,
+            plainText: currentText.replace(/\s+/g, ' ').trim(),
+          });
+          partNum += 1;
+          currentHtml = '';
+          currentText = '';
+        };
+
+        for (const block of blocks) {
+          const bHtml = block.outerHTML;
+          const bText = block.textContent ?? '';
+          const tag = block.tagName.toLowerCase();
+          if (currentHtml.length > CHUNK_TARGET_CHARS && ['h1', 'h2', 'h3', 'section', 'p', 'figure'].includes(tag)) {
+            flushPart();
+            if (['h1', 'h2', 'h3'].includes(tag) && bText.trim()) {
+              partTitle = bText.trim().slice(0, 64);
+            }
+          }
+          currentHtml += bHtml;
+          currentText += ' ' + bText;
+        }
+        flushPart();
+        continue;
+      }
+    }
+
+    // Standard chapter HTML
+    const htmlContent = hasScriptTag || isPrePaginated
+      ? finalDoc.documentElement.outerHTML
+      : finalDoc.body?.innerHTML ?? rawHtml;
+
     chapters.push({
-      index: i,
+      index: chapters.length,
       id: item.id,
       href: item.fullPath,
       title,
@@ -468,8 +539,13 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
 
   // 5. Parse TOC (prefer EPUB 3 nav.xhtml, fallback to EPUB 2 NCX, fallback to chapters)
   const toc: EpubTocItem[] = [];
+  // Check TOC mapping using both exact href and target element IDs (supports split giant chapters)
   const hrefToChapterIdx = new Map<string, number>();
-  chapters.forEach((ch) => hrefToChapterIdx.set(ch.href.toLowerCase(), ch.index));
+  chapters.forEach((ch) => {
+    if (!hrefToChapterIdx.has(ch.href.toLowerCase())) {
+      hrefToChapterIdx.set(ch.href.toLowerCase(), ch.index);
+    }
+  });
 
   if (navPath) {
     const navFile = getZipFileCaseInsensitive(zip, navPath);
@@ -480,12 +556,21 @@ export async function parseEpubFile(buffer: ArrayBuffer): Promise<ParsedEpub> {
         navDoc.querySelector('nav[*|type="toc"]') || navDoc.querySelector('nav');
       tocNav?.querySelectorAll('ol > li > a').forEach((a, idx) => {
         const href = a.getAttribute('href') ?? '';
+        const frag = href.includes('#') ? href.split('#')[1] : '';
         const fullHref = resolvePath(navPath!, href);
-        const chapterIndex = hrefToChapterIdx.get(fullHref.toLowerCase()) ?? 0;
+        let chapterIndex = hrefToChapterIdx.get(fullHref.toLowerCase()) ?? 0;
+        if (frag) {
+          const fragMatch = chapters.findIndex(
+            (c) =>
+              c.href.toLowerCase() === fullHref.toLowerCase() &&
+              c.htmlContent.includes(`id="${frag}"`)
+          );
+          if (fragMatch !== -1) chapterIndex = fragMatch;
+        }
         toc.push({
           id: `toc-${idx}`,
           label: a.textContent?.trim() || `Section ${idx + 1}`,
-          href: fullHref,
+          href: frag ? `${fullHref}#${frag}` : fullHref,
           chapterIndex,
         });
       });
