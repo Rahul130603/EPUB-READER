@@ -520,6 +520,11 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
       const txt = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (!txt) return;
 
+      const isFootnote =
+        node.getAttribute('role') === 'doc-footnote' ||
+        node.getAttribute('epub:type') === 'footnote' ||
+        Boolean(node.closest('[role="doc-endnotes"]'));
+
       if (tag === 'h1') {
         pushItem(node, isA11yBook ? `Heading level 1: ${txt}` : txt, nodeLang, 'Heading 1');
       } else if (tag === 'h2') {
@@ -528,13 +533,20 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
         pushItem(node, isA11yBook ? `Heading level 3: ${txt}` : txt, nodeLang, 'Heading 3');
       } else if (tag === 'aside') {
         const label = node.getAttribute('aria-label') || 'Note';
-        pushItem(node, isA11yBook ? `${label}: ${txt}` : txt, nodeLang, label);
+        pushItem(node, isA11yBook ? `Note, ${label}: ${txt}` : txt, nodeLang, `Note · ${label}`);
       } else if (tag === 'figcaption') {
         pushItem(node, isA11yBook ? `Caption: ${txt}` : txt, nodeLang, 'Caption');
       } else if (tag === 'blockquote') {
         pushItem(node, isA11yBook ? `Quote: ${txt}` : txt, nodeLang, 'Quote');
-      } else if (node.getAttribute('role') === 'doc-footnote') {
+      } else if (tag === 'li') {
+        pushItem(node, isA11yBook ? `List item: ${txt}` : txt, nodeLang, 'List Item');
+      } else if (isFootnote) {
         pushItem(node, isA11yBook ? `Footnote: ${txt}` : txt, nodeLang, 'Footnote');
+      } else if (tag === 'p') {
+        const isTamil = nodeLang.toLowerCase().startsWith('ta');
+        const langBadge = isTamil ? 'Tamil · Paragraph' : 'Paragraph';
+        const prefix = isA11yBook ? (isTamil ? 'தமிழ் பத்தி: ' : 'Paragraph: ') : '';
+        pushItem(node, `${prefix}${txt}`, nodeLang, langBadge);
       } else {
         const langBadge = nodeLang.toLowerCase().startsWith('ta') ? 'Tamil' : 'Text';
         pushItem(node, txt, nodeLang, langBadge);
@@ -555,7 +567,17 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
       }
       const item = queue[idx];
       item.el.classList.add('smil-active');
-      if (!isSpreadPaginated) {
+
+      // Auto-flip spread page or scroll so the currently spoken element is ALWAYS visible on screen!
+      if (isSpreadPaginated && spreadViewportRef.current && spreadColumnsRef.current && spreadStride > 0) {
+        const elRect = item.el.getBoundingClientRect();
+        const colRect = spreadColumnsRef.current.getBoundingClientRect();
+        const relLeft = elRect.left - colRect.left;
+        if (Number.isFinite(relLeft) && relLeft >= 0) {
+          const targetSpread = Math.min(totalSpreads - 1, Math.floor(relLeft / spreadStride));
+          setSpreadIndex(targetSpread);
+        }
+      } else {
         item.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       setSpokenAnnouncement(`${item.badge} — ${item.text}`);
@@ -579,7 +601,7 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     };
 
     speakItem(0);
-  }, [isSpreadPaginated, parsed.accessibility.isAccessible, parsed.metadata.language, playbackRate]);
+  }, [isSpreadPaginated, parsed.accessibility.isAccessible, parsed.metadata.language, playbackRate, spreadStride, totalSpreads]);
 
   const togglePlay = () => {
     if (activeMode === 'reflowable') {
