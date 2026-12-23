@@ -214,6 +214,12 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
   }, []);
 
   const goNext = useCallback(() => {
+    if (ttsActiveRef.current) {
+      ttsActiveRef.current = false;
+      window.speechSynthesis?.cancel();
+      setIsPlaying(false);
+      setSpokenAnnouncement(null);
+    }
     if (isSpreadPaginated) {
       if (spreadIndex < totalSpreads - 1) {
         setSpreadIndex((s) => s + 1);
@@ -228,6 +234,12 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
   }, [isSpreadPaginated, spreadIndex, totalSpreads, chapterIndex, totalChapters, activeMode, fxlSpread]);
 
   const goPrev = useCallback(() => {
+    if (ttsActiveRef.current) {
+      ttsActiveRef.current = false;
+      window.speechSynthesis?.cancel();
+      setIsPlaying(false);
+      setSpokenAnnouncement(null);
+    }
     if (isSpreadPaginated) {
       if (spreadIndex > 0) {
         setSpreadIndex((s) => s - 1);
@@ -554,6 +566,23 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
     });
 
     if (queue.length === 0) return;
+
+    // Start from the FIRST element visible on the currently displayed spread (never jump back to spread 1!)
+    let startIdx = 0;
+    if (isSpreadPaginated && spreadViewportRef.current && spreadColumnsRef.current && spreadStride > 0) {
+      const colRect = spreadColumnsRef.current.getBoundingClientRect();
+      const visibleLeft = spreadIndex * spreadStride;
+      const firstVisible = queue.findIndex((item) => {
+        const elRect = item.el.getBoundingClientRect();
+        const relLeft = elRect.left - colRect.left;
+        const relRight = elRect.right - colRect.left;
+        return relRight > visibleLeft + 10 && relLeft >= visibleLeft - 40;
+      });
+      if (firstVisible !== -1) {
+        startIdx = firstVisible;
+      }
+    }
+
     ttsActiveRef.current = true;
     setIsPlaying(true);
 
@@ -600,8 +629,8 @@ export const AdaptiveReader: React.FC<AdaptiveReaderProps> = ({
       window.speechSynthesis.speak(utter);
     };
 
-    speakItem(0);
-  }, [isSpreadPaginated, parsed.accessibility.isAccessible, parsed.metadata.language, playbackRate, spreadStride, totalSpreads]);
+    speakItem(startIdx);
+  }, [isSpreadPaginated, parsed.accessibility.isAccessible, parsed.metadata.language, playbackRate, spreadIndex, spreadStride, totalSpreads]);
 
   const togglePlay = () => {
     if (activeMode === 'reflowable') {
